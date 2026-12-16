@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <!-- viewport-fit=cover รองรับจอที่มีรอยบาก (iPhone) / ปิดการซูมเพื่อให้รู้สึกเหมือนแอป -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>ประเมินคะแนนความเหมาะสมในการเป็นทหาร</title>
+
+  <!-- ===== ข้อมูลสำหรับการแชร์ลิงก์ใน LINE / Facebook / Messenger (Open Graph) ===== -->
+  <meta name="description" content="ระบบประเมินคะแนนความเหมาะสมในการเป็นทหาร" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ประเมินคะแนนความเหมาะสมในการเป็นทหาร" />
+  <meta property="og:description" content="ระบบประเมินคะแนนความเหมาะสมในการเป็นทหาร" />
+  <meta property="og:image" content="https://s.imgz.io/2026/11/27/logo548fbf0ae88b1fda.th.png" />
+  <!-- เปลี่ยนเป็นโดเมนของคุณ -->
+  <meta property="og:url" content="https://your-domain.com/" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- ===== ไอคอนแอป / ตั้งค่าแบบ Web App บนมือถือ ===== -->
+  <link rel="icon" type="image/png" href="https://s.imgz.io/2026/11/27/logo548fbf0ae88b1fda.th.png" />
+  <link rel="apple-touch-icon" href="https://s.imgz.io/2026/11/27/logo548fbf0ae88b1fda.th.png" />
+  <meta name="theme-color" content="#1f3a1f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ประเมินทหาร" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <!-- ต่อเชื่อมล่วงหน้าเพื่อให้โหลดเร็วขึ้น -->
+  <link rel="preconnect" href="https://script.google.com" />
+  <link rel="preconnect" href="https://script.googleusercontent.com" />
+
+  <style>
+    :root {
+      --app-height: 100vh;           /* ค่าสำรองสำหรับเบราว์เซอร์เก่า (ตั้งค่าด้วย JS) */
+      --brand: #1f3a1f;
+      --brand-light: #3d6b3d;
+      --accent: #c9a227;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: var(--app-height);
+      height: 100dvh;                /* กัน address bar ของมือถือบังเนื้อหา */
+      overflow: hidden;              /* ไม่มี scrollbar ที่หน้าหลัก */
+      background: #ffffff;
+      overscroll-behavior: none;     /* กันการเด้ง/ดึงรีเฟรชซ้อนกับ iframe */
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* ===== กรอบ iframe เต็มจอ เคารพพื้นที่รอยบาก/แถบ Home ของ iPhone ===== */
+    #app {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: var(--app-height);
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+               env(safe-area-inset-bottom) env(safe-area-inset-left);
+      background: #ffffff;
+    }
+
+    #app iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      outline: 0;
+      overflow: hidden;
+    }
+
+    /* ===== หน้าจอ Loading ===== */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 24px;
+      text-align: center;
+      background: linear-gradient(160deg, var(--brand) 0%, var(--brand-light) 100%);
+      color: #fff;
+      font-family: "Sarabun", "Noto Sans Thai", "Prompt", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity .6s ease, visibility .6s ease;
+    }
+    #loader.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    #loader .logo {
+      width: min(32vw, 140px);
+      height: min(32vw, 140px);
+      object-fit: contain;
+      border-radius: 24px;
+      background: rgba(255,255,255,.12);
+      padding: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+
+    #loader h1 {
+      font-size: clamp(18px, 5vw, 26px);
+      font-weight: 700;
+      line-height: 1.4;
+      max-width: 90vw;
+    }
+
+    .spinner {
+      width: 44px; height: 44px;
+      border: 4px solid rgba(255,255,255,.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .9s linear infinite;
+    }
+
+    #loader .status { font-size: clamp(13px, 3.6vw, 15px); opacity: .85; }
+
+    #retry {
+      display: none;
+      margin-top: 4px;
+      padding: 12px 28px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #1f1f1f;
+      font: inherit;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    #retry.show { display: inline-block; }
+
+    @keyframes spin  { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      #loader .logo, .spinner { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Loading Screen ===== -->
+  <div id="loader" role="status" aria-live="polite">
+    <img class="logo"
+         src="https://s.imgz.io/2026/11/27/logo548fbf0ae88b1fda.th.png"
+         alt="โลโก้แอป" />
+    <h1>ประเมินคะแนนความเหมาะสม<br />ในการเป็นทหาร</h1>
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="status" id="status">กำลังโหลดระบบ กรุณารอสักครู่...</p>
+    <button id="retry" type="button">ลองใหม่อีกครั้ง</button>
+  </div>
+
+  <!-- ===== iframe ของแอป (src ใส่ด้วย JS เพื่อไม่ให้เห็น URL ใน HTML ตรง ๆ) ===== -->
+  <div id="app">
+    <iframe id="appFrame"
+            title="ประเมินคะแนนความเหมาะสมในการเป็นทหาร"
+            allow="fullscreen"
+            allowfullscreen
+            scrolling="auto"
+            referrerpolicy="no-referrer-when-downgrade"></iframe>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ===== URL จริงของ Google Apps Script (เข้ารหัส Base64 ไว้ ไม่ให้อ่านตรง ๆ) =====
+      var ENC = 'aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J6MUxKcVhrNEpxWEdhaGd6eXFiVDhlSVZYXzliaDhYa2MyY2xnQ285UHpPWTM5VVpuZ0VJbThCXzZMQVppd1FYZnEvZXhlYw==';
+      var APP_URL = atob(ENC);
+
+      var frame   = document.getElementById('appFrame');
+      var loader  = document.getElementById('loader');
+      var status  = document.getElementById('status');
+      var retry   = document.getElementById('retry');
+      var loaded  = false;
+      var slowTimer, failTimer;
+
+      // ===== แก้ปัญหาความสูงจอบนเบราว์เซอร์ที่ยังไม่รองรับ dvh (iOS เก่า / LINE / FB in-app) =====
+      function setAppHeight() {
+        document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
+      }
+      setAppHeight();
+      window.addEventListener('resize', setAppHeight);
+      window.addEventListener('orientationchange', function () { setTimeout(setAppHeight, 300); });
+
+      // ===== ส่งต่อพารามิเตอร์ (เช่น ?id=123) จากโดเมนของคุณไปยัง Apps Script =====
+      function buildUrl() {
+        var qs = window.location.search;
+        return qs ? APP_URL + (APP_URL.indexOf('?') > -1 ? '&' : '?') + qs.substring(1) : APP_URL;
+      }
+
+      function hideLoader() {
+        if (loaded) return;
+        loaded = true;
+        clearTimeout(slowTimer);
+        clearTimeout(failTimer);
+        // หน่วงเล็กน้อย ให้เนื้อหาภายใน GAS render ก่อน แล้วค่อย fade out
+        setTimeout(function () { loader.classList.add('hide'); }, 400);
+      }
+
+      function loadApp() {
+        loaded = false;
+        loader.classList.remove('hide');
+        retry.classList.remove('show');
+        status.textContent = 'กำลังโหลดระบบ กรุณารอสักครู่...';
+
+        frame.onload = hideLoader;
+        frame.src = buildUrl();
+
+        // อินเทอร์เน็ตช้า
+        slowTimer = setTimeout(function () {
+          if (!loaded) status.textContent = 'อินเทอร์เน็ตช้ากว่าปกติ กำลังโหลดต่อ...';
+        }, 8000);
+
+        // โหลดไม่สำเร็จ → แสดงปุ่มลองใหม่
+        failTimer = setTimeout(function () {
+          if (!loaded) {
+            status.textContent = 'โหลดไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต';
+            retry.classList.add('show');
+          }
+        }, 25000);
+      }
+
+      retry.addEventListener('click', loadApp);
+
+      // กลับมาออนไลน์แล้วโหลดใหม่อัตโนมัติ
+      window.addEventListener('online', function () { if (!loaded) loadApp(); });
+
+      loadApp();
+    })();
+  </script>
+</body>
+</html>
